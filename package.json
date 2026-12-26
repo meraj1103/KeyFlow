@@ -2,7 +2,7 @@
   "name": "keyflow-router",
   "displayName": "KeyFlow — AI Router & Autoswitch",
   "description": "Minimalist multi-provider AI router for Antigravity IDE, VS Code, Cursor, Windsurf, and VSCodium. Connect local servers, cloud API keys, and custom endpoints with automatic key selection, live autoswitch failover, Get API key shortcuts, bulk import, and a built-in guide.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "publisher": "keyflow",
   "icon": "media/logo.png",
   "license": "MIT",
