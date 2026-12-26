@@ -1,0 +1,8 @@
+src/**
+test/**
+out/test/**
+tsconfig.json
+*.map
+.git/**
+.github/**
+node_modules/**

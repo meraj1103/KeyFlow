@@ -1,0 +1,133 @@
+{
+  "name": "keyflow-router",
+  "displayName": "KeyFlow — AI Router & Autoswitch",
+  "description": "Minimalist multi-provider AI router for Antigravity IDE, VS Code, Cursor, Windsurf, and VSCodium. Connect local servers, cloud API keys, and custom endpoints with automatic key selection, live autoswitch failover, Get API key shortcuts, bulk import, and a built-in guide.",
+  "version": "1.0.0",
+  "publisher": "keyflow",
+  "icon": "media/logo.png",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/meraj1103/KeyFlow.git"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Chat",
+    "Other"
+  ],
+  "keywords": [
+    "ai",
+    "router",
+    "api-keys",
+    "autoswitch",
+    "failover",
+    "freellmapi",
+    "ollama",
+    "lm-studio",
+    "openai",
+    "anthropic",
+    "gemini",
+    "antigravity"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./out/src/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "keyswitch-sidebar",
+          "title": "KeyFlow",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "keyswitch-sidebar": [
+        {
+          "type": "webview",
+          "id": "keyswitch.mainView",
+          "name": "KeyFlow"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "keyswitch.open",
+        "title": "KeyFlow: Open Panel"
+      },
+      {
+        "command": "keyswitch.addKey",
+        "title": "KeyFlow: Add Key or Endpoint"
+      },
+      {
+        "command": "keyswitch.autoDetect",
+        "title": "KeyFlow: Auto-Detect Local Servers & Models"
+      },
+      {
+        "command": "keyswitch.handoff",
+        "title": "KeyFlow: Handoff Task from Clipboard & Workspace"
+      },
+      {
+        "command": "keyswitch.testAll",
+        "title": "KeyFlow: Test All Keys"
+      },
+      {
+        "command": "keyswitch.switchNext",
+        "title": "KeyFlow: Switch to Next Healthy Key"
+      },
+      {
+        "command": "keyswitch.openGuide",
+        "title": "KeyFlow: Open Guide"
+      },
+      {
+        "command": "keyswitch.resetCooldowns",
+        "title": "KeyFlow: Reset All Cooldowns"
+      }
+    ],
+    "configuration": {
+      "title": "KeyFlow",
+      "properties": {
+        "keyswitch.autoswitch": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically switch to the next healthy key or endpoint when a request fails with rate-limit, auth, timeout, or server errors."
+        },
+        "keyswitch.autoUnloadPreviousModel": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically unload the previous local model in LM Studio or Ollama when switching models in KeyFlow to free RAM/VRAM."
+        },
+        "keyswitch.cooldownSeconds": {
+          "type": "number",
+          "default": 60,
+          "minimum": 5,
+          "maximum": 3600,
+          "description": "How many seconds to skip a key after a transient error or rate limit (429/5xx/network)."
+        },
+        "keyswitch.requestTimeoutMs": {
+          "type": "number",
+          "default": 30000,
+          "minimum": 3000,
+          "maximum": 180000,
+          "description": "Maximum milliseconds to wait for an API response before switching to the next key."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "tsc -p ./ && node --test out/test/router.test.js",
+    "package": "npx -y @vscode/vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.5"
+  }
+}
