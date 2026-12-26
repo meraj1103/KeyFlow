@@ -61,6 +61,8 @@ export interface ChatMessage {
   providerName?: string;
   model?: string;
   switchedFrom?: string;
+  fileActionsCount?: number;
+  fileActionsApplied?: boolean;
   timestamp: number;
 }
 

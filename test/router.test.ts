@@ -1,5 +1,8 @@
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import { parseBulkKeys, parseImportFile } from '../src/importer';
@@ -8,6 +11,11 @@ import { routeChatWithAutoswitch, selectOrderedCandidates, testKeyConnection } f
 import { detectLocalServers } from '../src/autodetect';
 import { buildSystemContextPrompt } from '../src/contextPrompt';
 import { parseLmsPsOutput } from '../src/modelManager';
+import {
+  applyFileActionsToWorkspace,
+  normalizeSafeRelativePath,
+  parseFileActionsFromResponse
+} from '../src/workspaceActions';
 import { KeyRecord, SwitchEvent } from '../src/types';
 
 function makeKey(overrides: Partial<KeyRecord> & { id: string; baseUrl: string }): KeyRecord {
@@ -234,5 +242,44 @@ describe('Autoswitch router against real local HTTP server', () => {
       'qwen2.5-coder-3b-instruct',
       'qwen3.5-2b-uncensored-hauhaucs-aggressive'
     ]);
+  });
+
+  it('parses and safely applies <mkdir> and <file> workspace actions', async () => {
+    assert.equal(normalizeSafeRelativePath('../secret.txt'), null);
+    assert.equal(normalizeSafeRelativePath('/etc/passwd'), null);
+    assert.equal(normalizeSafeRelativePath('C:\\Windows\\foo.txt'), null);
+    assert.equal(normalizeSafeRelativePath('.git/config'), null);
+    assert.equal(normalizeSafeRelativePath('./src/utils/a.ts'), 'src/utils/a.ts');
+
+    const reply = [
+      'Sure! Creating your folder and file:',
+      '<mkdir path="src/components" />',
+      '<file path="src/components/Hello.ts">',
+      '```ts',
+      'export const hello = "world";',
+      '```',
+      '</file>',
+      '<file path="../escape.txt">nope</file>'
+    ].join('\n');
+
+    const actions = parseFileActionsFromResponse(reply);
+    assert.equal(actions.length, 2);
+    assert.equal(actions[0].type, 'mkdir');
+    assert.equal(actions[1].type, 'write');
+    if (actions[1].type === 'write') {
+      assert.equal(actions[1].content, 'export const hello = "world";');
+    }
+
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'kf-actions-'));
+    try {
+      const res = await applyFileActionsToWorkspace(tmpDir, actions);
+      assert.deepEqual(res.createdDirs, ['src/components']);
+      assert.deepEqual(res.writtenFiles, ['src/components/Hello.ts']);
+      assert.equal(res.skipped.length, 0);
+      const saved = await fs.promises.readFile(path.join(tmpDir, 'src/components/Hello.ts'), 'utf8');
+      assert.equal(saved, 'export const hello = "world";');
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

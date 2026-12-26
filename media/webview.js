@@ -282,7 +282,7 @@
     const pickerLabel = isAutoMode ? 'Auto' : active ? active.label : 'Auto';
 
     const msgHtml = state.messages
-      .map((m) => {
+      .map((m, idx) => {
         const meta =
           m.role === 'assistant' && m.keyLabel
             ? `<div class="msg-meta">
@@ -291,7 +291,15 @@
                 ${m.switchedFrom ? `<span class="pill-tag">autoswitched from ${esc(m.switchedFrom)}</span>` : ''}
               </div>`
             : '';
-        return `<div class="msg ${m.role}">${esc(m.content)}${meta}</div>`;
+        const actionBtn =
+          m.role === 'assistant' && m.fileActionsCount
+            ? `<div style="margin-top:6px;">
+                ${m.fileActionsApplied
+                  ? `<span class="pill-tag">Applied ${m.fileActionsCount} change(s) ✓</span>`
+                  : `<button type="button" class="btn-xs" data-apply-actions="${idx}">Apply ${m.fileActionsCount} file/folder change(s)</button>`}
+              </div>`
+            : '';
+        return `<div class="msg ${m.role}">${esc(m.content)}${actionBtn}${meta}</div>`;
       })
       .join('');
 
@@ -958,6 +966,15 @@
 
     const clearChat = document.getElementById('btn-clear-chat');
     if (clearChat) clearChat.addEventListener('click', () => vscode.postMessage({ type: 'clearChat' }));
+
+    document.querySelectorAll('[data-apply-actions]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const idx = Number(el.getAttribute('data-apply-actions'));
+        if (Number.isInteger(idx)) {
+          vscode.postMessage({ type: 'applyFileActions', index: idx });
+        }
+      });
+    });
 
     const toggleAuto = document.getElementById('btn-toggle-autoswitch');
     if (toggleAuto) toggleAuto.addEventListener('click', () => vscode.postMessage({ type: 'toggleAutoswitch' }));

@@ -13,6 +13,10 @@ import {
 import { unloadPreviousLocalModel } from './modelManager';
 import { KeyStorage } from './storage';
 import { ApiStyle, ChatMessage, KeyRecord } from './types';
+import {
+  applyFileActionsToWorkspace,
+  parseFileActionsFromResponse
+} from './workspaceActions';
 
 function getNonce(): string {
   const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -447,6 +451,11 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
       return;
     }
 
+    if (type === 'applyFileActions' && typeof msg.index === 'number') {
+      await this.applyActionsForMessage(msg.index);
+      return;
+    }
+
     if (type === 'clearChat') {
       await this.storage.clearChatHistory();
       this.pushState();
@@ -466,24 +475,14 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
       try {
         // Always refresh live workspace context so fallback AI knows the exact task
         this.contextSnapshot = await collectWorkspaceContext();
-        const shouldAttach =
-          this.contextFlags.includeActiveFile ||
-          this.contextFlags.includeGit ||
-          this.contextFlags.includeDiagnostics ||
-          this.contextFlags.includeOpenFiles ||
-          this.contextFlags.includeHandoffNote ||
-          Boolean(this.contextFlags.customTaskNote.trim());
-
-        const outboundMessages: ChatMessage[] = shouldAttach
-          ? [
-            {
-              role: 'system',
-              content: buildSystemContextPrompt(this.contextSnapshot, this.contextFlags),
-              timestamp: Date.now()
-            },
-            ...history
-          ]
-          : history;
+        const outboundMessages: ChatMessage[] = [
+          {
+            role: 'system',
+            content: buildSystemContextPrompt(this.contextSnapshot, this.contextFlags),
+            timestamp: Date.now()
+          },
+          ...history
+        ];
 
         const result = await routeChatWithAutoswitch(
           this.storage.getKeys(),
@@ -498,7 +497,9 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
         );
 
         await this.storage.setActiveKeyId(result.keyId);
+        const fileActions = parseFileActionsFromResponse(result.content);
         const updatedHistory = this.storage.getChatHistory();
+        const msgIndex = updatedHistory.length;
         updatedHistory.push({
           role: 'assistant',
           content: result.content,
@@ -506,6 +507,8 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
           providerName: result.providerName,
           model: result.model,
           switchedFrom: result.switchedFrom,
+          fileActionsCount: fileActions.length || undefined,
+          fileActionsApplied: false,
           timestamp: Date.now()
         });
         await this.storage.saveChatHistory(updatedHistory);
@@ -513,9 +516,28 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
           busy: false,
           toast: result.switchedFrom
             ? `Autoswitched: ${result.switchedFrom} → ${result.keyLabel}`
-            : undefined,
+            : fileActions.length
+              ? `Ready to apply ${fileActions.length} file/folder change(s).`
+              : undefined,
           toastType: 'ok'
         });
+
+        if (fileActions.length > 0) {
+          const autoApply = vscode.workspace
+            .getConfiguration('keyswitch')
+            .get<boolean>('autoApplyFileActions', false);
+          if (autoApply) {
+            await this.applyActionsForMessage(msgIndex);
+          } else {
+            const pick = await vscode.window.showInformationMessage(
+              `KeyFlow: AI suggested ${fileActions.length} folder/file change(s).`,
+              'Apply Changes'
+            );
+            if (pick === 'Apply Changes') {
+              await this.applyActionsForMessage(msgIndex);
+            }
+          }
+        }
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const updatedHistory = this.storage.getChatHistory();
@@ -528,6 +550,39 @@ export class KeySwitchSidebarProvider implements vscode.WebviewViewProvider {
         this.pushState({ busy: false, toast: 'Request failed.', toastType: 'err' });
       }
     }
+  }
+
+  private async applyActionsForMessage(index: number): Promise<void> {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder || folder.uri.scheme !== 'file') {
+      vscode.window.showErrorMessage('KeyFlow: Open a local workspace folder before applying file changes.');
+      return;
+    }
+
+    const history = this.storage.getChatHistory();
+    const target = history[index];
+    if (!target || target.role !== 'assistant') return;
+
+    const actions = parseFileActionsFromResponse(target.content);
+    if (!actions.length) {
+      this.pushState({ toast: 'No file/folder actions found in that message.', toastType: 'err' });
+      return;
+    }
+
+    const res = await applyFileActionsToWorkspace(folder.uri.fsPath, actions);
+    target.fileActionsCount = actions.length;
+    target.fileActionsApplied = true;
+    await this.storage.saveChatHistory(history);
+
+    const summaryParts: string[] = [];
+    if (res.createdDirs.length) summaryParts.push(`${res.createdDirs.length} folder(s)`);
+    if (res.writtenFiles.length) summaryParts.push(`${res.writtenFiles.length} file(s)`);
+    const summary = summaryParts.length ? `Created/updated ${summaryParts.join(' and ')}.` : 'No changes written.';
+    const skippedNote = res.skipped.length ? ` Skipped ${res.skipped.length}.` : '';
+    this.pushState({
+      toast: `${summary}${skippedNote}`,
+      toastType: res.skipped.length ? 'err' : 'ok'
+    });
   }
 
   private getHtml(webview: vscode.Webview): string {

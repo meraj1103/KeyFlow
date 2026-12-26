@@ -30,7 +30,16 @@ export function buildSystemContextPrompt(
   flags: ContextFlags
 ): string {
   const parts: string[] = [
-    'You are continuing a coding task handed off from another IDE assistant (e.g. after a rate limit). Use the workspace context below to continue accurately and concisely.'
+    'You are continuing a coding task inside KeyFlow (an IDE assistant). Use the workspace context below to answer accurately and concisely.',
+    [
+      'When the user asks you to create folders, create files, or write/update code in the workspace, emit structured tags so KeyFlow can apply them directly:',
+      '- To create a folder: <mkdir path="relative/folder/path" />',
+      '- To create or overwrite a file (include full file contents, no markdown fences inside the tag):',
+      '<file path="relative/path/to/file.ext">',
+      'full file content here',
+      '</file>',
+      'Always use relative paths inside the workspace (never absolute paths or "..").'
+    ].join('\n')
   ];
 
   if (snapshot.workspaceName) {

@@ -2,7 +2,7 @@
   "name": "keyflow-router",
   "displayName": "KeyFlow — AI Router & Autoswitch",
   "description": "Minimalist multi-provider AI router for Antigravity IDE, VS Code, Cursor, Windsurf, and VSCodium. Connect local servers, cloud API keys, and custom endpoints with automatic key selection, live autoswitch failover, Get API key shortcuts, bulk import, and a built-in guide.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "keyflow",
   "icon": "media/logo.png",
   "license": "MIT",
@@ -96,6 +96,11 @@
           "type": "boolean",
           "default": true,
           "description": "Automatically switch to the next healthy key or endpoint when a request fails with rate-limit, auth, timeout, or server errors."
+        },
+        "keyswitch.autoApplyFileActions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically apply <mkdir> and <file> workspace actions emitted by the AI without clicking Apply Changes."
         },
         "keyswitch.autoUnloadPreviousModel": {
           "type": "boolean",
